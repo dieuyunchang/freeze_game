@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Gram Freeze — Game tạo dáng gia đình</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Be+Vietnam+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#241A38;
+  --card:#FFFDF7;
+  --accent:#FFD93D;
+  --good:#34C77B;
+  --bad:#FF5D5D;
+  --shadow:0 6px 0 var(--ink);
+  --radius:22px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:'Be Vietnam Pro',sans-serif;
+  color:var(--ink);
+  display:flex;justify-content:center;
+  background:#777;
+  transition:background .6s;
+  overflow:hidden;
+}
+/* ===== NỀN (đổi được) ===== */
+body[data-theme="candy"]{background:linear-gradient(165deg,#FF9A8B 0%,#FF6A88 55%,#FF99AC 100%)}
+body[data-theme="ocean"]{background:linear-gradient(165deg,#4FACFE 0%,#00C6FB 60%,#00F2FE 100%)}
+body[data-theme="disco"]{background:radial-gradient(circle at 30% 20%,#5b2a9d 0%,#2b1055 55%,#190a33 100%)}
+body[data-theme="mint"]{background:linear-gradient(165deg,#43E97B 0%,#38F9D7 100%)}
+body[data-theme="sunset"]{background:linear-gradient(165deg,#FA709A 0%,#FEE140 100%)}
+body::before{ /* hoạ tiết chấm bi nhẹ */
+  content:"";position:fixed;inset:0;pointer-events:none;opacity:.18;
+  background-image:radial-gradient(rgba(255,255,255,.9) 2.2px,transparent 2.6px);
+  background-size:34px 34px;
+}
+
+/* ===== KHUNG DỌC (portrait) ===== */
+#app{
+  position:relative;width:min(440px,100vw);height:100dvh;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.screen{
+  position:absolute;inset:0;display:none;flex-direction:column;
+  padding:18px 16px calc(18px + env(safe-area-inset-bottom));
+  overflow-y:auto;overscroll-behavior:contain;
+}
+.screen.active{display:flex;animation:pop-in .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop-in{from{transform:scale(.96) translateY(10px);opacity:0}}
+@media (prefers-reduced-motion:reduce){
+  .screen.active{animation:none}
+  *{animation-duration:.01s !important;transition-duration:.01s !important}
+}
+
+/* ===== THẺ KIỂU STICKER ===== */
+.card{
+  background:var(--card);border:3px solid var(--ink);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:16px;
+}
+.btn{
+  font-family:'Baloo 2',sans-serif;font-weight:800;font-size:1.05rem;
+  background:var(--accent);color:var(--ink);
+  border:3px solid var(--ink);border-radius:18px;box-shadow:var(--shadow);
+  padding:13px 18px;cursor:pointer;width:100%;
+  transition:transform .08s, box-shadow .08s;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.btn:active{transform:translateY(5px);box-shadow:0 1px 0 var(--ink)}
+.btn.ghost{background:var(--card)}
+.btn.green{background:var(--good);color:#fff;-webkit-text-stroke:.5px var(--ink)}
+.btn.small{width:auto;padding:8px 14px;font-size:.9rem;border-radius:14px;box-shadow:0 4px 0 var(--ink)}
+.btn:disabled{opacity:.45;pointer-events:none}
+.stack{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;gap:10px;align-items:center}
+.grow{flex:1}
+h1,h2,h3{font-family:'Baloo 2',sans-serif;line-height:1.1}
+.eyebrow{font-family:'Baloo 2',sans-serif;font-weight:700;font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;opacity:.65}
+
+/* ===== TRANG CHỦ ===== */
+#scr-home{justify-content:center;gap:20px}
+.logo{
+  text-align:center;color:#fff;
+  filter:drop-shadow(0 5px 0 rgba(36,26,56,.9));
+}
+.logo h1{font-size:clamp(3rem,16vw,4.2rem);font-weight:800;letter-spacing:.01em;-webkit-text-stroke:2.5px var(--ink)}
+.logo .sub{font-family:'Baloo 2',sans-serif;font-weight:700;color:var(--ink);background:var(--accent);display:inline-block;padding:4px 14px;border:3px solid var(--ink);border-radius:999px;transform:rotate(-2deg);box-shadow:0 4px 0 var(--ink)}
+.logo-pose{width:130px;margin:0 auto;display:block;animation:wiggle 2.6s ease-in-out infinite}
+@keyframes wiggle{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+#home-record{display:none;text-align:center;font-weight:600;font-size:.92rem;background:var(--card);border:3px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink);padding:8px 12px}
+
+/* ===== CÀI ĐẶT / FORM ===== */
+.seg{display:flex;border:3px solid var(--ink);border-radius:16px;overflow:hidden;box-shadow:0 4px 0 var(--ink);background:var(--card)}
+.seg button{
+  flex:1;border:none;background:transparent;padding:11px 4px;cursor:pointer;
+  font-family:'Baloo 2',sans-serif;font-weight:700;font-size:1rem;color:var(--ink);
+}
+.seg button + button{border-left:3px solid var(--ink)}
+.seg button.on{background:var(--accent)}
+input[type=text]{
+  width:100%;border:3px solid var(--ink);border-radius:14px;padding:11px 12px;
+  font:600 1rem 'Be Vietnam Pro',sans-serif;color:var(--ink);background:#fff;
+  box-shadow:inset 0 3px 0 rgba(36,26,56,.08);
+}
+input[type=text]:focus{outline:3px solid var(--accent);outline-offset:2px}
+.player-input{display:flex;align-items:center;gap:10px}
+.p-badge{
+  width:38px;height:38px;flex:none;border:3px solid var(--ink);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Baloo 2',sans-serif;font-weight:800;box-shadow:0 3px 0 var(--ink);
+}
+.p1{background:#FF8FA3}.p2{background:#7FD8FF}.p3{background:#B6F36B}.p4{background:#FFC76B}
+.hint{font-size:.8rem;opacity:.7}
+
+/* ===== CHỌN NỀN ===== */
+.themes{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.theme-chip{
+  height:86px;border:3px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--ink);
+  cursor:pointer;position:relative;overflow:hidden;
+  font-family:'Baloo 2',sans-serif;font-weight:800;color:#fff;font-size:1.02rem;
+  display:flex;align-items:flex-end;padding:10px;
+  text-shadow:0 2px 0 rgba(36,26,56,.7);
+}
+.theme-chip.on::after{
+  content:"✓";position:absolute;top:8px;right:8px;width:28px;height:28px;
+  background:var(--accent);color:var(--ink);border:3px solid var(--ink);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;text-shadow:none;font-size:1rem;
+}
+.t-candy{background:linear-gradient(160deg,#FF9A8B,#FF6A88,#FF99AC)}
+.t-ocean{background:linear-gradient(160deg,#4FACFE,#00F2FE)}
+.t-disco{background:radial-gradient(circle at 30% 20%,#5b2a9d,#190a33)}
+.t-mint{background:linear-gradient(160deg,#43E97B,#38F9D7)}
+.t-sunset{background:linear-gradient(160deg,#FA709A,#FEE140)}
+
+/* ===== TRONG GAME ===== */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.pill{
+  font-family:'Baloo 2',sans-serif;font-weight:800;background:var(--card);
+  border:3px solid var(--ink);border-radius:999px;box-shadow:0 4px 0 var(--ink);
+  padding:6px 14px;font-size:.95rem;
+}
+.pose-stage{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  background:var(--card);border:3px solid var(--ink);border-radius:26px;box-shadow:var(--shadow);
+  padding:14px;position:relative;min-height:0;
+}
+.pose-stage svg.posefig{width:min(58vw,250px);max-height:46vh}
+.pose-name{
+  font-family:'Baloo 2',sans-serif;font-weight:800;font-size:1.5rem;text-align:center;
+  background:var(--accent);border:3px solid var(--ink);border-radius:999px;
+  padding:4px 20px;box-shadow:0 4px 0 var(--ink);transform:rotate(-1.5deg);
+}
+.big-timer{
+  font-family:'Baloo 2',sans-serif;font-weight:800;font-size:clamp(4rem,26vw,6.5rem);
+  line-height:1;color:var(--ink);
+}
+.big-timer.urgent{color:var(--bad);animation:thump .5s infinite}
+@keyframes thump{50%{transform:scale(1.12)}}
+.freeze-banner{
+  font-family:'Baloo 2',sans-serif;font-weight:800;font-size:2rem;letter-spacing:.06em;
+  color:#fff;background:var(--bad);border:3px solid var(--ink);border-radius:18px;
+  box-shadow:0 5px 0 var(--ink);padding:6px 22px;transform:rotate(-2deg);
+}
+.timebar{height:18px;border:3px solid var(--ink);border-radius:999px;background:#fff;overflow:hidden;width:100%;box-shadow:0 3px 0 var(--ink)}
+.timebar > div{height:100%;background:var(--good);width:100%;transition:width .15s linear}
+.timebar.warn > div{background:var(--bad)}
+
+/* camera */
+#cam-wrap{position:relative;width:100%;flex:1;min-height:0;border:3px solid var(--ink);border-radius:22px;overflow:hidden;box-shadow:var(--shadow);background:#111}
+#cam-video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#cam-pose{position:absolute;top:10px;right:10px;width:84px;background:rgba(255,253,247,.92);border:3px solid var(--ink);border-radius:14px;padding:4px}
+#cam-banner{position:absolute;left:50%;top:12px;transform:translateX(-50%) rotate(-2deg)}
+#cam-timer{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);color:#fff;text-shadow:0 4px 0 var(--ink)}
+.meter{display:flex;align-items:center;gap:10px;width:100%}
+.meter .timebar{flex:1}
+
+/* ===== CHẤM ĐIỂM ===== */
+.rate-row{display:flex;align-items:center;gap:10px;padding:10px;border:3px solid var(--ink);border-radius:16px;background:#fff;box-shadow:0 4px 0 var(--ink)}
+.rate-name{font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stars{display:flex;gap:2px}
+.stars button{border:none;background:none;font-size:1.55rem;cursor:pointer;line-height:1;filter:grayscale(1) opacity(.4);transition:transform .1s}
+.stars button.on{filter:none;transform:scale(1.1)}
+
+/* ===== BẢNG ĐIỂM ===== */
+.score-row{
+  display:flex;align-items:center;gap:10px;background:#fff;border:3px solid var(--ink);
+  border-radius:16px;box-shadow:0 4px 0 var(--ink);padding:10px 12px;
+}
+.score-row .pts{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:1.2rem;margin-left:auto}
+.score-row.leader{background:var(--accent)}
+.delta{font-weight:700;color:var(--good);font-size:.9rem}
+
+/* podium */
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin-top:8px}
+.pod{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;max-width:110px}
+.pod .name{font-weight:600;font-size:.85rem;text-align:center;color:#fff;text-shadow:0 2px 0 rgba(36,26,56,.7);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pod .block{
+  width:100%;border:3px solid var(--ink);border-radius:14px 14px 8px 8px;box-shadow:0 5px 0 var(--ink);
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:8px;
+  font-family:'Baloo 2',sans-serif;font-weight:800;background:var(--card);
+}
+.pod.first .block{height:130px;background:var(--accent)}
+.pod.second .block{height:100px}
+.pod.third .block{height:78px}
+.pod .medal{font-size:1.6rem}
+.pod .score{font-size:1.05rem}
+
+/* lịch sử */
+.hist-item{background:#fff;border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);padding:10px 12px;font-size:.9rem}
+.hist-item .when{font-size:.75rem;opacity:.6}
+
+/* confetti */
+.confetti{position:absolute;top:-12px;width:10px;height:16px;border:2px solid var(--ink);border-radius:3px;animation:fall linear forwards;z-index:5}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+
+.center{text-align:center}
+.white{color:#fff;text-shadow:0 3px 0 rgba(36,26,56,.8)}
+.mt-auto{margin-top:auto}
+.notice{background:#FFF3C4;border:3px dashed var(--ink);border-radius:14px;padding:10px;font-size:.85rem}
+</style>
+</head>
+<body data-theme="candy">
+<div id="app">
+
+  <!-- ====== TRANG CHỦ ====== -->
+  <section class="screen active" id="scr-home">
+    <div class="logo">
+      <svg class="logo-pose" viewBox="0 0 100 140" id="logo-fig"></svg>
+      <h1>GRAM<br>FREEZE</h1>
+      <div class="sub">Tạo dáng & đứng im! 🥶</div>
+    </div>
+    <div id="home-record"></div>
+    <div class="stack">
+      <button class="btn green" data-go="setup">▶️ Chơi ngay</button>
+      <button class="btn" data-go="themes">🎨 Đổi nền</button>
+      <button class="btn ghost" data-go="history">🏆 Điểm các trận trước</button>
+    </div>
+  </section>
+
+  <!-- ====== CÀI ĐẶT TRẬN ====== -->
+  <section class="screen" id="scr-setup">
+    <div class="topbar">
+      <button class="btn ghost small" data-go="home">← Về</button>
+      <span class="pill">Chuẩn bị trận</span>
+    </div>
+    <div class="stack">
+      <div class="card stack">
+        <div>
+          <div class="eyebrow">Số người chơi</div>
+          <div class="seg" id="seg-players">
+            <button data-n="1">1</button><button data-n="2" class="on">2</button>
+            <button data-n="3">3</button><button data-n="4">4</button>
+          </div>
+        </div>
+        <div class="stack" id="name-inputs"></div>
+      </div>
+      <div class="card stack">
+        <div>
+          <div class="eyebrow">Số màn chơi</div>
+          <div class="seg" id="seg-levels">
+            <button data-n="3">3 màn</button><button data-n="5" class="on">5 màn</button><button data-n="7">7 màn</button>
+          </div>
+          <p class="hint" style="margin-top:6px">Màn càng cao, thời gian giữ dáng càng ngắn & điểm nhân càng lớn!</p>
+        </div>
+        <div>
+          <div class="eyebrow">Cách chấm điểm</div>
+          <div class="seg" id="seg-mode">
+            <button data-m="judge" class="on">👨‍⚖️ Trọng tài</button>
+            <button data-m="camera">📷 Camera</button>
+          </div>
+          <p class="hint" id="mode-hint" style="margin-top:6px"></p>
+        </div>
+      </div>
+      <button class="btn green" id="btn-start">🚀 Bắt đầu!</button>
+    </div>
+  </section>
+
+  <!-- ====== ĐỔI NỀN ====== -->
+  <section class="screen" id="scr-themes">
+    <div class="topbar">
+      <button class="btn ghost small" data-go="home">← Về</button>
+      <span class="pill">🎨 Chọn nền</span>
+    </div>
+    <div class="card">
+      <div class="themes" id="theme-grid">
+        <button class="theme-chip t-candy" data-t="candy">Kẹo ngọt</button>
+        <button class="theme-chip t-ocean" data-t="ocean">Biển xanh</button>
+        <button class="theme-chip t-disco" data-t="disco">Disco đêm</button>
+        <button class="theme-chip t-mint" data-t="mint">Bạc hà</button>
+        <button class="theme-chip t-sunset" data-t="sunset">Hoàng hôn</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====== LỊCH SỬ ĐIỂM ====== -->
+  <section class="screen" id="scr-history">
+    <div class="topbar">
+      <button class="btn ghost small" data-go="home">← Về</button>
+      <span class="pill">🏆 Trận đã chơi</span>
+    </div>
+    <div class="stack" id="hist-list"></div>
+  </section>
+
+  <!-- ====== GIỚI THIỆU MÀN ====== -->
+  <section class="screen" id="scr-level">
+    <div class="topbar">
+      <span class="pill" id="lv-pill">Màn 1/5</span>
+      <span class="pill" id="lv-mult">Điểm ×1</span>
+    </div>
+    <div class="pose-stage">
+      <div class="eyebrow">Dáng cần tạo</div>
+      <svg class="posefig" viewBox="0 0 100 140" id="lv-fig"></svg>
+      <div class="pose-name" id="lv-pose-name">Siêu nhân</div>
+      <p class="hint center" id="lv-time-hint"></p>
+    </div>
+    <div class="stack" style="margin-top:14px">
+      <button class="btn green" id="btn-level-go">Mọi người sẵn sàng → GO!</button>
+      <button class="btn ghost small" id="btn-quit" style="align-self:center">✖ Thoát trận</button>
+    </div>
+  </section>
+
+  <!-- ====== ĐẾM NGƯỢC CHUẨN BỊ ====== -->
+  <section class="screen" id="scr-prep" style="justify-content:center;align-items:center;gap:14px">
+    <div class="pill" id="prep-who" style="font-size:1.05rem">Tất cả cùng tạo dáng!</div>
+    <svg class="posefig" viewBox="0 0 100 140" id="prep-fig" style="width:160px"></svg>
+    <div class="white" style="font-family:'Baloo 2';font-weight:800;font-size:1.3rem">Vào dáng nào…</div>
+    <div class="big-timer white" id="prep-count">3</div>
+  </section>
+
+  <!-- ====== FREEZE (trọng tài) ====== -->
+  <section class="screen" id="scr-freeze" style="justify-content:center;align-items:center;gap:18px">
+    <div class="freeze-banner">⛔ FREEZE!</div>
+    <svg class="posefig" viewBox="0 0 100 140" id="frz-fig" style="width:min(52vw,220px)"></svg>
+    <div class="big-timer" id="frz-count">5</div>
+    <div class="timebar" id="frz-bar" style="max-width:300px"><div></div></div>
+    <p class="hint white center">Giữ nguyên dáng! Ai nhúc nhích là mất điểm 👀</p>
+  </section>
+
+  <!-- ====== FREEZE (camera) ====== -->
+  <section class="screen" id="scr-cam">
+    <div class="topbar">
+      <span class="pill" id="cam-who">📷 Lượt: Bố</span>
+      <span class="pill" id="cam-lv">Màn 1</span>
+    </div>
+    <div id="cam-wrap">
+      <video id="cam-video" autoplay playsinline muted></video>
+      <svg id="cam-pose" viewBox="0 0 100 140"></svg>
+      <div class="freeze-banner" id="cam-banner" style="display:none">⛔ FREEZE!</div>
+      <div class="big-timer" id="cam-timer"></div>
+    </div>
+    <div class="card stack" style="margin-top:12px">
+      <div class="meter">
+        <span style="font-size:1.3rem">🧊</span>
+        <div class="timebar" id="cam-meter"><div style="background:var(--good)"></div></div>
+        <strong id="cam-still">100%</strong>
+      </div>
+      <p class="hint center" id="cam-hint">Đứng vào khung hình rồi giữ thật im nhé!</p>
+    </div>
+  </section>
+
+  <!-- ====== TRỌNG TÀI CHẤM SAO ====== -->
+  <section class="screen" id="scr-rate">
+    <div class="topbar">
+      <span class="pill">👨‍⚖️ Chấm điểm</span>
+      <span class="pill" id="rate-mult">×1</span>
+    </div>
+    <div class="card stack">
+      <p class="hint">Giống dáng + đứng im giỏi = nhiều sao! (1–5 ⭐, mỗi ⭐ = 20đ × hệ số màn)</p>
+      <div class="stack" id="rate-rows"></div>
+      <button class="btn green" id="btn-rate-done" disabled>Chốt điểm ✔</button>
+    </div>
+  </section>
+
+  <!-- ====== KẾT QUẢ MÀN ====== -->
+  <section class="screen" id="scr-result">
+    <div class="topbar">
+      <span class="pill" id="res-pill">Hết màn 1</span>
+    </div>
+    <h2 class="white center" style="font-size:1.6rem;margin-bottom:10px">Bảng điểm 📊</h2>
+    <div class="stack" id="res-rows"></div>
+    <div class="stack mt-auto" style="padding-top:14px">
+      <button class="btn green" id="btn-next-level">Màn tiếp theo →</button>
+    </div>
+  </section>
+
+  <!-- ====== CHUNG CUỘC ====== -->
+  <section class="screen" id="scr-final">
+    <h2 class="white center" style="font-size:2rem;margin-top:6px">🎉 Chung cuộc!</h2>
+    <div class="podium" id="podium"></div>
+    <div class="stack" id="final-rows" style="margin-top:16px"></div>
+    <p class="center hint white" id="final-note" style="margin-top:8px"></p>
+    <div class="stack mt-auto" style="padding-top:14px">
+      <button class="btn green" id="btn-replay">🔁 Chơi lại (cùng đội)</button>
+      <button class="btn" data-go="setup">⚙️ Trận mới</button>
+      <button class="btn ghost" data-go="home">🏠 Về trang chủ</button>
+    </div>
+  </section>
+
+</div>
+<script>
+/* ================= GRAM FREEZE — logic ================= */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+
+/* ---------- Thư viện dáng (stick figure) ---------- */
+/* limb = [vai/hông x,y, khuỷu/gối x,y, tay/chân x,y] */
+const POSES=[
+ {name:"Siêu nhân 🦸", arms:[[50,42,34,30,26,12],[50,42,61,56,68,70]], legs:[[50,80,36,100,28,127],[50,80,63,102,72,128]]},
+ {name:"Ngôi sao ⭐", arms:[[50,42,31,30,14,19],[50,42,69,30,86,19]], legs:[[50,80,36,104,25,130],[50,80,64,104,75,130]]},
+ {name:"Hồng hạc 🦩", arms:[[50,42,30,42,12,42],[50,42,70,42,88,42]], legs:[[50,80,50,106,50,132],[50,80,67,90,56,101]]},
+ {name:"Múa ba lê 🩰", arms:[[50,42,34,26,46,13],[50,42,66,26,54,13]], legs:[[50,80,49,106,49,132],[50,80,68,92,85,87]]},
+ {name:"Đại bàng 🦅", arms:[[50,42,28,50,9,59],[50,42,72,50,91,59]], legs:[[50,80,45,106,45,132],[50,80,55,106,55,132]]},
+ {name:"Gà trống 🐓", arms:[[50,42,32,52,44,62],[50,42,68,52,56,62]], legs:[[50,80,44,106,44,132],[50,80,67,88,59,102]]},
+ {name:"Trái tim 💛", arms:[[50,42,29,24,44,10],[50,42,71,24,56,10]], legs:[[50,80,45,106,45,132],[50,80,55,106,55,132]]},
+ {name:"Robot 🤖", arms:[[50,42,30,42,30,21],[50,42,70,42,70,63]], legs:[[50,80,42,106,42,132],[50,80,58,106,58,132]]},
+ {name:"Ghế vô hình 🪑", torso:[50,40,50,72], head:[50,26], arms:[[50,44,30,46,12,46],[50,44,70,46,88,46]], legs:[[50,72,33,88,36,116],[50,72,67,88,64,116]]},
+ {name:"Disco 🕺", arms:[[50,42,63,28,76,12],[50,42,37,56,46,67]], legs:[[50,80,40,104,33,130],[50,80,59,103,51,128]]},
+ {name:"Cây thông 🌲", arms:[[50,42,37,24,50,9],[50,42,63,24,50,9]], legs:[[50,80,46,106,46,132],[50,80,54,106,54,132]]},
+ {name:"Karate 🥋", arms:[[50,42,30,40,12,38],[50,42,64,50,55,40]], legs:[[50,80,32,98,26,126],[50,80,68,98,74,126]]},
+];
+function poseSVG(p){
+  const torso=p.torso||[50,38,50,80], head=p.head||[50,24];
+  const limb=l=>`<polyline points="${l[0]},${l[1]} ${l[2]},${l[3]} ${l[4]},${l[5]}"/>`;
+  return `<g fill="none" stroke="#241A38" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="${head[0]}" cy="${head[1]}" r="10.5" fill="#FFD93D"/>
+    <line x1="${torso[0]}" y1="${torso[1]}" x2="${torso[2]}" y2="${torso[3]}"/>
+    ${p.arms.map(limb).join("")}${p.legs.map(limb).join("")}</g>`;
+}
+function drawPose(el,p){ el.innerHTML=poseSVG(p); }
+
+/* ---------- Âm thanh nhỏ ---------- */
+let AC=null;
+function beep(freq=880,dur=.1,type="square",vol=.06){
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.type=type;o.frequency.value=freq;g.gain.value=vol;
+    o.connect(g);g.connect(AC.destination);o.start();
+    g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+dur);o.stop(AC.currentTime+dur);
+  }catch(e){}
+}
+const sTick=()=>beep(700,.08), sGo=()=>{beep(523,.12);setTimeout(()=>beep(784,.18),120);},
+      sEnd=()=>beep(220,.4,"sawtooth",.05), sWin=()=>{[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.18,"triangle",.07),i*140));};
+
+/* ---------- Lưu trữ (cache điểm + cài đặt) ---------- */
+const mem={}; // dự phòng nếu storage không khả dụng
+async function store(key,val){
+  try{ if(window.storage) await window.storage.set(key,JSON.stringify(val)); else mem[key]=val; }
+  catch(e){ mem[key]=val; }
+}
+async function load(key,fallback){
+  try{
+    if(window.storage){ const r=await window.storage.get(key); return r?JSON.parse(r.value):fallback; }
+    return key in mem?mem[key]:fallback;
+  }catch(e){ return key in mem?mem[key]:fallback; }
+}
+
+/* ---------- Điều hướng màn hình ---------- */
+function show(id){ $$(".screen").forEach(s=>s.classList.remove("active")); $("#scr-"+id).classList.add("active"); }
+$$("[data-go]").forEach(b=>b.addEventListener("click",()=>{
+  const t=b.dataset.go;
+  if(t==="history") renderHistory();
+  if(t==="home") refreshRecord();
+  show(t);
+}));
+
+/* ---------- Cài đặt trận ---------- */
+const setup={players:2,levels:5,mode:"judge",names:["","","",""]};
+const MODE_HINT={
+ judge:"Cả nhà tạo dáng cùng lúc. Hết giờ, một người cầm máy chấm sao cho từng người.",
+ camera:"Từng người lần lượt tạo dáng trước camera. Máy đo độ ĐỨNG IM để tính điểm — nhúc nhích là rớt điểm!"
+};
+function segInit(id,key,attr){
+  $(id).addEventListener("click",e=>{
+    const b=e.target.closest("button"); if(!b)return;
+    $$(id+" button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
+    setup[key]= attr==="m"? b.dataset.m : +b.dataset.n;
+    if(key==="players") renderNameInputs();
+    if(key==="mode") $("#mode-hint").textContent=MODE_HINT[setup.mode];
+  });
+}
+segInit("#seg-players","players","n"); segInit("#seg-levels","levels","n"); segInit("#seg-mode","mode","m");
+$("#mode-hint").textContent=MODE_HINT.judge;
+
+const DEFAULT_NAMES=["Bố","Mẹ","Anh Hai","Bé Út"];
+function renderNameInputs(){
+  const box=$("#name-inputs"); box.innerHTML="";
+  for(let i=0;i<setup.players;i++){
+    const d=document.createElement("div"); d.className="player-input";
+    d.innerHTML=`<div class="p-badge p${i+1}">${i+1}</div>
+      <input type="text" maxlength="12" placeholder="${DEFAULT_NAMES[i]}" value="${setup.names[i]||""}">`;
+    d.querySelector("input").addEventListener("input",e=>setup.names[i]=e.target.value);
+    box.appendChild(d);
+  }
+}
+renderNameInputs();
+
+/* ---------- Nền (theme) ---------- */
+async function setTheme(t,save=true){
+  document.body.dataset.theme=t;
+  $$(".theme-chip").forEach(c=>c.classList.toggle("on",c.dataset.t===t));
+  if(save) await store("gramfreeze:prefs",{theme:t});
+}
+$("#theme-grid").addEventListener("click",e=>{
+  const c=e.target.closest(".theme-chip"); if(c) setTheme(c.dataset.t);
+});
+
+/* ---------- Trạng thái trận ---------- */
+let G=null, timers=[];
+function clearTimers(){ timers.forEach(t=>{clearTimeout(t);clearInterval(t)}); timers=[]; }
+const freezeTime=lv=>Math.max(2.5, 7-(lv-1)*0.8); // màn càng cao càng ngắn
+const STILL_PASS=100; // điểm camera tối đa /màn trước nhân hệ số
+
+function newGame(){
+  const names=[];
+  for(let i=0;i<setup.players;i++) names.push((setup.names[i]||"").trim()||DEFAULT_NAMES[i]);
+  const order=[...POSES].sort(()=>Math.random()-.5).slice(0,setup.levels);
+  G={players:names.map(n=>({name:n,score:0,last:0})),mode:setup.mode,total:setup.levels,level:1,poses:order,turn:0};
+}
+$("#btn-start").addEventListener("click",async()=>{
+  newGame();
+  if(G.mode==="camera"){ const ok=await initCamera(); if(!ok){ G.mode="judge"; } }
+  showLevelIntro();
+});
+$("#btn-quit").addEventListener("click",()=>{ clearTimers(); stopCamera(); refreshRecord(); show("home"); });
+
+/* ---------- Camera ---------- */
+let camStream=null;
+async function initCamera(){
+  try{
+    camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640}},audio:false});
+    $("#cam-video").srcObject=camStream; return true;
+  }catch(e){
+    alert("Không mở được camera 😢 — sẽ chuyển sang chế độ Trọng tài nhé!");
+    return false;
+  }
+}
+function stopCamera(){ if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;} }
+
+/* ---------- Vòng chơi ---------- */
+function curPose(){ return G.poses[G.level-1]; }
+function showLevelIntro(){
+  clearTimers();
+  $("#lv-pill").textContent=`Màn ${G.level}/${G.total}`;
+  $("#lv-mult").textContent=`Điểm ×${G.level}`;
+  drawPose($("#lv-fig"),curPose());
+  $("#lv-pose-name").textContent=curPose().name;
+  $("#lv-time-hint").textContent=`Giữ dáng trong ${freezeTime(G.level).toFixed(1)} giây${G.mode==="camera"?" — từng người một trước camera":""}`;
+  show("level");
+}
+$("#btn-level-go").addEventListener("click",()=>{
+  G.players.forEach(p=>p.last=0); G.turn=0;
+  if(G.mode==="judge") startPrep(null); else startCamTurn();
+});
+
+/* --- chuẩn bị 3..2..1 --- */
+function startPrep(playerIdx){
+  show("prep");
+  $("#prep-who").textContent= playerIdx==null ? "Tất cả cùng tạo dáng!" : `📷 Lượt của: ${G.players[playerIdx].name}`;
+  drawPose($("#prep-fig"),curPose());
+  let n=3; $("#prep-count").textContent=n; sTick();
+  const iv=setInterval(()=>{
+    n--;
+    if(n>0){ $("#prep-count").textContent=n; sTick(); }
+    else{ clearInterval(iv); sGo(); playerIdx==null?startFreezeJudge():startFreezeCam(playerIdx); }
+  },1000);
+  timers.push(iv);
+}
+
+/* --- FREEZE chế độ trọng tài --- */
+function startFreezeJudge(){
+  show("freeze"); drawPose($("#frz-fig"),curPose());
+  const total=freezeTime(G.level); let left=total;
+  const bar=$("#frz-bar"), cnt=$("#frz-count");
+  const iv=setInterval(()=>{
+    left=Math.max(0,left-0.1);
+    cnt.textContent=Math.ceil(left);
+    cnt.classList.toggle("urgent",left<=2);
+    bar.classList.toggle("warn",left<=2);
+    bar.firstElementChild.style.width=(left/total*100)+"%";
+    if(Math.abs(left-Math.round(left))<0.05&&left>0&&left<=3) sTick();
+    if(left<=0){ clearInterval(iv); sEnd(); openRating(); }
+  },100);
+  timers.push(iv);
+}
+
+/* --- chấm sao --- */
+let ratings=[];
+function openRating(){
+  ratings=G.players.map(()=>0);
+  $("#rate-mult").textContent="×"+G.level;
+  const box=$("#rate-rows"); box.innerHTML="";
+  G.players.forEach((p,i)=>{
+    const row=document.createElement("div"); row.className="rate-row";
+    row.innerHTML=`<div class="p-badge p${i+1}">${i+1}</div><div class="rate-name">${p.name}</div>
+      <div class="stars">${[1,2,3,4,5].map(s=>`<button data-s="${s}">⭐</button>`).join("")}</div>`;
+    row.querySelector(".stars").addEventListener("click",e=>{
+      const b=e.target.closest("button"); if(!b)return;
+      ratings[i]=+b.dataset.s; beep(500+ratings[i]*80,.07);
+      row.querySelectorAll(".stars button").forEach(x=>x.classList.toggle("on",+x.dataset.s<=ratings[i]));
+      $("#btn-rate-done").disabled=ratings.some(r=>r===0);
+    });
+    box.appendChild(row);
+  });
+  $("#btn-rate-done").disabled=true;
+  show("rate");
+}
+$("#btn-rate-done").addEventListener("click",()=>{
+  G.players.forEach((p,i)=>{ p.last=ratings[i]*20*G.level; p.score+=p.last; });
+  showLevelResult();
+});
+
+/* --- FREEZE chế độ camera: đo độ đứng im --- */
+function startCamTurn(){ startPrep(G.turn); }
+function startFreezeCam(idx){
+  show("cam");
+  $("#cam-who").textContent=`📷 Lượt: ${G.players[idx].name}`;
+  $("#cam-lv").textContent=`Màn ${G.level}`;
+  drawPose($("#cam-pose"),curPose());
+  $("#cam-banner").style.display="";
+  $("#cam-hint").textContent="ĐỨNG IM như tượng! Máy đang quét chuyển động…";
+
+  const video=$("#cam-video");
+  const cv=document.createElement("canvas"); cv.width=64; cv.height=48;
+  const ctx=cv.getContext("2d",{willReadFrequently:true});
+  let prev=null, samples=0, still=0;
+  const total=freezeTime(G.level); let left=total;
+
+  const iv=setInterval(()=>{
+    left=Math.max(0,left-0.12);
+    $("#cam-timer").textContent=Math.ceil(left);
+    try{
+      ctx.drawImage(video,0,0,64,48);
+      const d=ctx.getImageData(0,0,64,48).data;
+      if(prev){
+        let diff=0;
+        for(let i=0;i<d.length;i+=8){ diff+=Math.abs(d[i]-prev[i])+Math.abs(d[i+1]-prev[i+1]); }
+        const avg=diff/(d.length/8);
+        const isStill=avg<14; samples++; if(isStill) still++;
+        const pct=Math.round(still/samples*100);
+        $("#cam-still").textContent=pct+"%";
+        const m=$("#cam-meter").firstElementChild;
+        m.style.width=pct+"%"; m.style.background=pct>60?"var(--good)":"var(--bad)";
+        if(!isStill) $("#cam-hint").textContent="Ôi, nhúc nhích rồi kìa! 🫨";
+      }
+      prev=new Uint8ClampedArray(d);
+    }catch(e){}
+    if(left<=0){
+      clearInterval(iv); sEnd();
+      const pct=samples?Math.round(still/samples*100):0;
+      const p=G.players[idx];
+      p.last=Math.round(pct/100*STILL_PASS)*G.level; p.score+=p.last;
+      $("#cam-banner").style.display="none";
+      $("#cam-hint").textContent=`${p.name}: đứng im ${pct}% → +${p.last} điểm!`;
+      timers.push(setTimeout(()=>{
+        G.turn++;
+        if(G.turn<G.players.length) startCamTurn(); else showLevelResult();
+      },1800));
+    }
+  },120);
+  timers.push(iv);
+}
+
+/* ---------- Kết quả màn ---------- */
+function rankRows(container,players,showDelta){
+  const sorted=[...players].sort((a,b)=>b.score-a.score);
+  container.innerHTML="";
+  sorted.forEach((p,i)=>{
+    const idx=players.indexOf(p);
+    const row=document.createElement("div");
+    row.className="score-row"+(i===0?" leader":"");
+    row.innerHTML=`<div class="p-badge p${idx+1}">${i+1}</div><strong>${p.name}</strong>
+      ${showDelta&&p.last?`<span class="delta">+${p.last}</span>`:""}
+      <span class="pts">${p.score}đ</span>`;
+    container.appendChild(row);
+  });
+}
+function showLevelResult(){
+  clearTimers();
+  $("#res-pill").textContent=`Hết màn ${G.level}/${G.total}`;
+  rankRows($("#res-rows"),G.players,true);
+  $("#btn-next-level").textContent= G.level<G.total ? "Màn tiếp theo →" : "Xem kết quả chung cuộc 🏁";
+  show("result");
+}
+$("#btn-next-level").addEventListener("click",()=>{
+  if(G.level<G.total){ G.level++; showLevelIntro(); } else finishGame();
+});
+
+/* ---------- Chung cuộc + lưu lịch sử ---------- */
+async function finishGame(){
+  stopCamera(); sWin();
+  const sorted=[...G.players].sort((a,b)=>b.score-a.score);
+  const pod=$("#podium"); pod.innerHTML="";
+  const slots=[{c:"second",m:"🥈",i:1},{c:"first",m:"🥇",i:0},{c:"third",m:"🥉",i:2}];
+  slots.forEach(s=>{
+    const p=sorted[s.i]; if(!p)return;
+    pod.insertAdjacentHTML("beforeend",
+      `<div class="pod ${s.c}"><div class="name">${p.name}</div>
+       <div class="block"><span class="medal">${s.m}</span><span class="score">${p.score}đ</span></div></div>`);
+  });
+  rankRows($("#final-rows"),G.players,false);
+
+  // lưu vào cache
+  const hist=await load("gramfreeze:history",[]);
+  hist.unshift({ts:Date.now(),mode:G.mode,levels:G.total,
+    players:sorted.map(p=>({name:p.name,score:p.score}))});
+  await store("gramfreeze:history",hist.slice(0,20));
+
+  const best=bestOf(hist);
+  $("#final-note").textContent = (best && sorted[0].score>=best.score && best.ts===hist[0].ts)
+      ? `🎊 KỶ LỤC MỚI: ${sorted[0].name} — ${sorted[0].score} điểm!`
+      : (best?`Kỷ lục gia đình: ${best.name} — ${best.score}đ`:"");
+  confetti();
+  show("final");
+}
+$("#btn-replay").addEventListener("click",async()=>{
+  G.players.forEach(p=>{p.score=0;p.last=0;});
+  G.poses=[...POSES].sort(()=>Math.random()-.5).slice(0,G.total);
+  G.level=1;
+  if(G.mode==="camera"&&!camStream){ const ok=await initCamera(); if(!ok) G.mode="judge"; }
+  showLevelIntro();
+});
+
+function bestOf(hist){
+  let best=null;
+  hist.forEach(h=>h.players.forEach(p=>{ if(!best||p.score>best.score) best={...p,ts:h.ts}; }));
+  return best;
+}
+
+/* ---------- Lịch sử ---------- */
+async function renderHistory(){
+  const list=$("#hist-list"); list.innerHTML="<p class='white center'>Đang tải…</p>";
+  const hist=await load("gramfreeze:history",[]);
+  list.innerHTML="";
+  if(!hist.length){
+    list.innerHTML=`<div class="card center">Chưa có trận nào — chơi ngay trận đầu tiên nhé! 🎮</div>`;
+    return;
+  }
+  const best=bestOf(hist);
+  if(best) list.insertAdjacentHTML("beforeend",
+    `<div class="card center" style="background:var(--accent)"><strong>👑 Kỷ lục: ${best.name} — ${best.score} điểm</strong></div>`);
+  const btnClear=document.createElement("button");
+  hist.forEach(h=>{
+    const d=new Date(h.ts);
+    const when=`${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+    list.insertAdjacentHTML("beforeend",
+      `<div class="hist-item"><div class="when">${when} · ${h.levels} màn · ${h.mode==="camera"?"📷 Camera":"👨‍⚖️ Trọng tài"}</div>
+       ${h.players.map((p,i)=>`${["🥇","🥈","🥉","4️⃣"][i]} <strong>${p.name}</strong> ${p.score}đ`).join(" · ")}</div>`);
+  });
+  btnClear.className="btn ghost small"; btnClear.style.alignSelf="center";
+  btnClear.textContent="🗑 Xoá lịch sử";
+  btnClear.onclick=async()=>{ await store("gramfreeze:history",[]); renderHistory(); refreshRecord(); };
+  list.appendChild(btnClear);
+}
+async function refreshRecord(){
+  const hist=await load("gramfreeze:history",[]);
+  const best=bestOf(hist), el=$("#home-record");
+  if(best){ el.style.display="block"; el.textContent=`👑 Kỷ lục: ${best.name} — ${best.score} điểm`; }
+  else el.style.display="none";
+}
+
+/* ---------- Confetti ---------- */
+function confetti(){
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const colors=["#FFD93D","#FF8FA3","#7FD8FF","#B6F36B","#FFC76B"];
+  for(let i=0;i<36;i++){
+    const c=document.createElement("div"); c.className="confetti";
+    c.style.left=Math.random()*100+"%";
+    c.style.background=colors[i%colors.length];
+    c.style.animationDuration=(2+Math.random()*2)+"s";
+    c.style.animationDelay=(Math.random()*.8)+"s";
+    $("#app").appendChild(c);
+    setTimeout(()=>c.remove(),5000);
+  }
+}
+
+/* ---------- Khởi động ---------- */
+(async function init(){
+  drawPose($("#logo-fig"),POSES[1]);
+  const prefs=await load("gramfreeze:prefs",{theme:"candy"});
+  setTheme(prefs.theme||"candy",false);
+  refreshRecord();
+})();
+
+</script>
+</body>
+</html>
