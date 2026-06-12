@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Gram Freeze — Game tạo dáng gia đình</title>
+<title>Game Freeze — Game tạo dáng gia đình</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Be+Vietnam+Pro:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -168,13 +168,59 @@ input[type=text]:focus{outline:3px solid var(--accent);outline-offset:2px}
 .timebar.warn > div{background:var(--bad)}
 
 /* camera */
-#cam-wrap{position:relative;width:100%;flex:1;min-height:0;border:3px solid var(--ink);border-radius:22px;overflow:hidden;box-shadow:var(--shadow);background:#111}
+/* màn camera tràn toàn màn hình — thoát khỏi khung dọc 440px để chứa nhiều người */
+#scr-cam{position:fixed;inset:0;width:100vw;z-index:5;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
+#scr-cam .topbar{margin-bottom:8px}
+.cam-area{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+/* khung đúng tỷ lệ camera (--cam-ar), to hết mức màn hình cho phép — không cắt hình */
+#cam-wrap{
+  position:relative;aspect-ratio:var(--cam-ar,1.7778);
+  width:min(100%,calc((100dvh - 250px)*var(--cam-ar,1.7778)));
+  max-height:100%;
+  border:3px solid var(--ink);border-radius:22px;overflow:hidden;box-shadow:var(--shadow);background:#111;
+}
+#cam-panel{margin-top:10px}
+/* màn rộng: bảng đo nổi đè lên video → khung video chiếm gần trọn màn hình */
+@media (min-width:700px){
+  #cam-wrap{width:min(100%,calc((100dvh - 95px)*var(--cam-ar,1.7778)))}
+  /* từ 3 người chơi cùng lúc: phủ kín full width, video cắt bớt mép trên/dưới */
+  #cam-wrap.full{width:100%;height:100%;aspect-ratio:auto}
+  #cam-panel{
+    position:absolute;left:50%;bottom:16px;transform:translateX(-50%);margin:0;z-index:6;
+    width:auto;min-width:420px;max-width:62%;
+    background:rgba(255,253,247,.92);padding:8px 16px;
+  }
+}
 #cam-video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-#cam-pose{position:absolute;top:10px;right:10px;width:84px;background:rgba(255,253,247,.92);border:3px solid var(--ink);border-radius:14px;padding:4px}
-#cam-banner{position:absolute;left:50%;top:12px;transform:translateX(-50%) rotate(-2deg)}
-#cam-timer{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);color:#fff;text-shadow:0 4px 0 var(--ink)}
+#cam-zones{position:absolute;inset:0;display:none;pointer-events:none}
+#cam-zones .zone{flex:1;position:relative}
+#cam-zones .zone + .zone{border-left:3px dashed rgba(255,255,255,.75)}
+#cam-zones .zlabel{
+  position:absolute;top:74px;left:50%;transform:translateX(-50%);
+  font-family:'Baloo 2',sans-serif;font-weight:800;font-size:.78rem;color:var(--ink);
+  border:3px solid var(--ink);border-radius:999px;padding:2px 10px;box-shadow:0 3px 0 var(--ink);
+  max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+/* stepper chỉnh thời gian */
+.stepper{display:flex;align-items:center;gap:10px}
+.stepper button{
+  width:46px;height:46px;flex:none;border:3px solid var(--ink);border-radius:14px;
+  background:var(--card);box-shadow:0 4px 0 var(--ink);cursor:pointer;
+  font-family:'Baloo 2',sans-serif;font-weight:800;font-size:1.3rem;color:var(--ink);
+}
+.stepper button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.stepper .val{
+  flex:1;text-align:center;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:1.15rem;
+  border:3px solid var(--ink);border-radius:14px;background:#fff;padding:9px 4px;
+  box-shadow:inset 0 3px 0 rgba(36,26,56,.08);
+}
+#cam-pose{position:absolute;bottom:12px;right:12px;width:84px;background:rgba(255,253,247,.92);border:3px solid var(--ink);border-radius:14px;padding:4px;z-index:4}
+#cam-banner{position:absolute;left:50%;top:12px;transform:translateX(-50%) rotate(-2deg);z-index:4;font-size:1.45rem;padding:5px 18px}
+#cam-timer{position:absolute;left:18px;bottom:8px;color:#fff;text-shadow:0 4px 0 var(--ink);font-size:clamp(2.8rem,10vh,5rem);z-index:4}
 .meter{display:flex;align-items:center;gap:10px;width:100%}
 .meter .timebar{flex:1}
+/* nhiều người chơi: thanh đo xếp lưới ngang cho gọn, nhường chỗ cho video */
+#cam-meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px 16px}
 
 /* ===== CHẤM ĐIỂM ===== */
 .rate-row{display:flex;align-items:center;gap:10px;padding:10px;border:3px solid var(--ink);border-radius:16px;background:#fff;box-shadow:0 4px 0 var(--ink)}
@@ -265,12 +311,35 @@ input[type=text]:focus{outline:3px solid var(--accent);outline-offset:2px}
           <p class="hint" style="margin-top:6px">Màn càng cao, thời gian giữ dáng càng ngắn & điểm nhân càng lớn!</p>
         </div>
         <div>
+          <div class="eyebrow">Thời gian giữ dáng (màn 1)</div>
+          <div class="stepper">
+            <button id="hold-minus" aria-label="Giảm">−</button>
+            <div class="val" id="hold-val">7 giây</div>
+            <button id="hold-plus" aria-label="Tăng">+</button>
+          </div>
+          <p class="hint" style="margin-top:6px">Mỗi màn sau tự rút ngắn 0.8 giây (tối thiểu 2.5 giây).</p>
+        </div>
+        <div>
+          <div class="eyebrow">Đếm ngược chuẩn bị</div>
+          <div class="seg" id="seg-prep">
+            <button data-n="3" class="on">3 giây</button><button data-n="5">5 giây</button><button data-n="10">10 giây</button>
+          </div>
+        </div>
+        <div>
           <div class="eyebrow">Cách chấm điểm</div>
           <div class="seg" id="seg-mode">
             <button data-m="judge" class="on">👨‍⚖️ Trọng tài</button>
             <button data-m="camera">📷 Camera</button>
           </div>
           <p class="hint" id="mode-hint" style="margin-top:6px"></p>
+        </div>
+        <div id="play-style-box" style="display:none">
+          <div class="eyebrow">Cách chơi với camera</div>
+          <div class="seg" id="seg-play">
+            <button data-p="turns" class="on">🔁 Theo lượt</button>
+            <button data-p="together">👥 Cùng lúc</button>
+          </div>
+          <p class="hint" id="play-hint" style="margin-top:6px"></p>
         </div>
       </div>
       <button class="btn green" id="btn-start">🚀 Bắt đầu!</button>
@@ -344,18 +413,17 @@ input[type=text]:focus{outline:3px solid var(--accent);outline-offset:2px}
       <span class="pill" id="cam-who">📷 Lượt: Bố</span>
       <span class="pill" id="cam-lv">Màn 1</span>
     </div>
-    <div id="cam-wrap">
-      <video id="cam-video" autoplay playsinline muted></video>
-      <svg id="cam-pose" viewBox="0 0 100 140"></svg>
-      <div class="freeze-banner" id="cam-banner" style="display:none">⛔ FREEZE!</div>
-      <div class="big-timer" id="cam-timer"></div>
-    </div>
-    <div class="card stack" style="margin-top:12px">
-      <div class="meter">
-        <span style="font-size:1.3rem">🧊</span>
-        <div class="timebar" id="cam-meter"><div style="background:var(--good)"></div></div>
-        <strong id="cam-still">100%</strong>
+    <div class="cam-area">
+      <div id="cam-wrap">
+        <video id="cam-video" autoplay playsinline muted></video>
+        <div id="cam-zones"></div>
+        <svg id="cam-pose" viewBox="0 0 100 140"></svg>
+        <div class="freeze-banner" id="cam-banner" style="display:none">⛔ FREEZE!</div>
+        <div class="big-timer" id="cam-timer"></div>
       </div>
+    </div>
+    <div class="card stack" id="cam-panel">
+      <div id="cam-meters"></div>
       <p class="hint center" id="cam-hint">Đứng vào khung hình rồi giữ thật im nhé!</p>
     </div>
   </section>
@@ -466,22 +534,40 @@ $$("[data-go]").forEach(b=>b.addEventListener("click",()=>{
 }));
 
 /* ---------- Cài đặt trận ---------- */
-const setup={players:2,levels:5,mode:"judge",names:["","","",""]};
+const setup={players:2,levels:5,mode:"judge",play:"turns",hold:7,prep:3,names:["","","",""]};
 const MODE_HINT={
  judge:"Cả nhà tạo dáng cùng lúc. Hết giờ, một người cầm máy chấm sao cho từng người.",
- camera:"Từng người lần lượt tạo dáng trước camera. Máy đo độ ĐỨNG IM để tính điểm — nhúc nhích là rớt điểm!"
+ camera:"Tạo dáng trước camera. Máy đo độ ĐỨNG IM để tính điểm — nhúc nhích là rớt điểm!"
+};
+const PLAY_HINT={
+ turns:"Từng người lần lượt đứng trước camera, máy chấm xong mới đến người tiếp theo.",
+ together:"Cả nhà cùng vào khung hình — mỗi người đứng đúng ô của mình, máy chấm tất cả cùng lúc!"
 };
 function segInit(id,key,attr){
   $(id).addEventListener("click",e=>{
     const b=e.target.closest("button"); if(!b)return;
     $$(id+" button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
-    setup[key]= attr==="m"? b.dataset.m : +b.dataset.n;
+    setup[key]= attr==="n"? +b.dataset.n : b.dataset[attr];
     if(key==="players") renderNameInputs();
-    if(key==="mode") $("#mode-hint").textContent=MODE_HINT[setup.mode];
+    if(key==="mode"){
+      $("#mode-hint").textContent=MODE_HINT[setup.mode];
+      $("#play-style-box").style.display= setup.mode==="camera"?"":"none";
+    }
+    if(key==="play") $("#play-hint").textContent=PLAY_HINT[setup.play];
   });
 }
-segInit("#seg-players","players","n"); segInit("#seg-levels","levels","n"); segInit("#seg-mode","mode","m");
+segInit("#seg-players","players","n"); segInit("#seg-levels","levels","n");
+segInit("#seg-mode","mode","m"); segInit("#seg-play","play","p"); segInit("#seg-prep","prep","n");
 $("#mode-hint").textContent=MODE_HINT.judge;
+$("#play-hint").textContent=PLAY_HINT.turns;
+
+/* chỉnh thời gian giữ dáng */
+function setHold(v){
+  setup.hold=Math.min(20,Math.max(3,v));
+  $("#hold-val").textContent=setup.hold+" giây";
+}
+$("#hold-minus").addEventListener("click",()=>{ setHold(setup.hold-1); sTick(); });
+$("#hold-plus").addEventListener("click",()=>{ setHold(setup.hold+1); sTick(); });
 
 const DEFAULT_NAMES=["Bố","Mẹ","Anh Hai","Bé Út"];
 function renderNameInputs(){
@@ -509,14 +595,15 @@ $("#theme-grid").addEventListener("click",e=>{
 /* ---------- Trạng thái trận ---------- */
 let G=null, timers=[];
 function clearTimers(){ timers.forEach(t=>{clearTimeout(t);clearInterval(t)}); timers=[]; }
-const freezeTime=lv=>Math.max(2.5, 7-(lv-1)*0.8); // màn càng cao càng ngắn
+const freezeTime=lv=>Math.max(2.5, (G?G.hold:setup.hold)-(lv-1)*0.8); // màn càng cao càng ngắn
 const STILL_PASS=100; // điểm camera tối đa /màn trước nhân hệ số
 
 function newGame(){
   const names=[];
   for(let i=0;i<setup.players;i++) names.push((setup.names[i]||"").trim()||DEFAULT_NAMES[i]);
   const order=[...POSES].sort(()=>Math.random()-.5).slice(0,setup.levels);
-  G={players:names.map(n=>({name:n,score:0,last:0})),mode:setup.mode,total:setup.levels,level:1,poses:order,turn:0};
+  G={players:names.map(n=>({name:n,score:0,last:0})),mode:setup.mode,play:setup.play,
+     hold:setup.hold,prep:setup.prep,total:setup.levels,level:1,poses:order,turn:0};
 }
 $("#btn-start").addEventListener("click",async()=>{
   newGame();
@@ -529,8 +616,13 @@ $("#btn-quit").addEventListener("click",()=>{ clearTimers(); stopCamera(); refre
 let camStream=null;
 async function initCamera(){
   try{
-    camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640}},audio:false});
-    $("#cam-video").srcObject=camStream; return true;
+    // xin khung hình ngang 16:9 độ phân giải cao để lấy góc nhìn rộng nhất
+    camStream=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:"user",width:{ideal:1920},height:{ideal:1080}},audio:false});
+    const v=$("#cam-video"); v.srcObject=camStream;
+    // khung hiển thị theo đúng tỷ lệ camera → không cắt mất hai bên, thấy trọn góc nhìn
+    v.onloadedmetadata=()=>{ if(v.videoWidth) $("#cam-wrap").style.setProperty("--cam-ar",v.videoWidth/v.videoHeight); };
+    return true;
   }catch(e){
     alert("Không mở được camera 😢 — sẽ chuyển sang chế độ Trọng tài nhé!");
     return false;
@@ -546,24 +638,51 @@ function showLevelIntro(){
   $("#lv-mult").textContent=`Điểm ×${G.level}`;
   drawPose($("#lv-fig"),curPose());
   $("#lv-pose-name").textContent=curPose().name;
-  $("#lv-time-hint").textContent=`Giữ dáng trong ${freezeTime(G.level).toFixed(1)} giây${G.mode==="camera"?" — từng người một trước camera":""}`;
+  $("#lv-time-hint").textContent=`Giữ dáng trong ${freezeTime(G.level).toFixed(1)} giây${G.mode==="camera"?(G.play==="together"?" — cả nhà cùng vào khung hình":" — từng người một trước camera"):""}`;
   show("level");
 }
 $("#btn-level-go").addEventListener("click",()=>{
   G.players.forEach(p=>p.last=0); G.turn=0;
-  if(G.mode==="judge") startPrep(null); else startCamTurn();
+  if(G.mode==="camera"&&G.play==="turns") startCamTurn(); else startPrep(null);
 });
 
-/* --- chuẩn bị 3..2..1 --- */
+/* --- chuẩn bị đếm ngược --- */
 function startPrep(playerIdx){
+  if(G.mode==="camera"){ camPrep(playerIdx); return; }
   show("prep");
-  $("#prep-who").textContent= playerIdx==null ? "Tất cả cùng tạo dáng!" : `📷 Lượt của: ${G.players[playerIdx].name}`;
+  $("#prep-who").textContent="Tất cả cùng tạo dáng!";
   drawPose($("#prep-fig"),curPose());
-  let n=3; $("#prep-count").textContent=n; sTick();
+  let n=G.prep; $("#prep-count").textContent=n; sTick();
   const iv=setInterval(()=>{
     n--;
     if(n>0){ $("#prep-count").textContent=n; sTick(); }
-    else{ clearInterval(iv); sGo(); playerIdx==null?startFreezeJudge():startFreezeCam(playerIdx); }
+    else{ clearInterval(iv); sGo(); startFreezeJudge(); }
+  },1000);
+  timers.push(iv);
+}
+
+/* --- chuẩn bị trên màn camera: thấy mình trong hình để đứng đúng chỗ --- */
+function camPrep(playerIdx){
+  const indices= playerIdx!=null ? [playerIdx] : G.players.map((_,i)=>i);
+  const together=indices.length>1;
+  show("cam");
+  $("#cam-wrap").classList.toggle("full",indices.length>=3);
+  $("#cam-who").textContent= together ? "👥 Tất cả cùng chơi!" : `📷 Lượt: ${G.players[indices[0]].name}`;
+  $("#cam-lv").textContent=`Màn ${G.level}`;
+  drawPose($("#cam-pose"),curPose());
+  renderZones(together?indices:null);
+  buildCamMeters(indices);
+  const bn=$("#cam-banner");
+  bn.style.display=""; bn.textContent="🧍 VÀO DÁNG NÀO…";
+  bn.style.background="var(--accent)"; bn.style.color="var(--ink)";
+  $("#cam-hint").textContent= together
+    ? "Mỗi người vào đúng ô của mình, nhìn dáng mẫu góc phải rồi tạo dáng!"
+    : "Đứng vào khung hình, nhìn dáng mẫu góc phải rồi tạo dáng!";
+  let n=G.prep; $("#cam-timer").textContent=n; sTick();
+  const iv=setInterval(()=>{
+    n--;
+    if(n>0){ $("#cam-timer").textContent=n; sTick(); }
+    else{ clearInterval(iv); sGo(); runCamFreeze(indices); }
   },1000);
   timers.push(iv);
 }
@@ -613,50 +732,102 @@ $("#btn-rate-done").addEventListener("click",()=>{
 
 /* --- FREEZE chế độ camera: đo độ đứng im --- */
 function startCamTurn(){ startPrep(G.turn); }
-function startFreezeCam(idx){
+function startFreezeCam(idx){ runCamFreeze([idx]); }
+function startFreezeCamAll(){ runCamFreeze(G.players.map((_,i)=>i)); }
+
+/* khung chia ô cho từng người (chỉ khi chơi cùng lúc) */
+function renderZones(indices){
+  const zw=$("#cam-zones");
+  if(!indices){ zw.style.display="none"; zw.innerHTML=""; return; }
+  zw.style.display="flex"; zw.innerHTML="";
+  indices.forEach(i=>{
+    zw.insertAdjacentHTML("beforeend",
+      `<div class="zone"><div class="zlabel p${i+1}">${G.players[i].name}</div></div>`);
+  });
+}
+function buildCamMeters(indices){
+  const box=$("#cam-meters"); box.innerHTML="";
+  indices.forEach(i=>{
+    const row=document.createElement("div"); row.className="meter";
+    row.innerHTML=`<div class="p-badge p${i+1}" style="width:30px;height:30px;font-size:.8rem">${i+1}</div>
+      <span style="font-weight:600;font-size:.85rem;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${G.players[i].name}</span>
+      <div class="timebar"><div style="background:var(--good)"></div></div>
+      <strong data-pct style="min-width:46px;text-align:right">100%</strong>`;
+    box.appendChild(row);
+  });
+}
+
+function runCamFreeze(indices){
   show("cam");
-  $("#cam-who").textContent=`📷 Lượt: ${G.players[idx].name}`;
+  const together=indices.length>1;
+  $("#cam-wrap").classList.toggle("full",indices.length>=3);
+  $("#cam-who").textContent= together ? "👥 Tất cả cùng chơi!" : `📷 Lượt: ${G.players[indices[0]].name}`;
   $("#cam-lv").textContent=`Màn ${G.level}`;
   drawPose($("#cam-pose"),curPose());
-  $("#cam-banner").style.display="";
-  $("#cam-hint").textContent="ĐỨNG IM như tượng! Máy đang quét chuyển động…";
+  const bn=$("#cam-banner");
+  bn.style.display=""; bn.textContent="⛔ FREEZE!"; bn.style.background=""; bn.style.color="";
+  $("#cam-hint").textContent= together
+    ? "Mỗi người đứng đúng ô của mình và ĐỨNG IM như tượng!"
+    : "ĐỨNG IM như tượng! Máy đang quét chuyển động…";
+  renderZones(together?indices:null);
+  buildCamMeters(indices);
 
   const video=$("#cam-video");
-  const cv=document.createElement("canvas"); cv.width=64; cv.height=48;
+  const W=together?96:64, H=together?54:48;
+  const cv=document.createElement("canvas"); cv.width=W; cv.height=H;
   const ctx=cv.getContext("2d",{willReadFrequently:true});
-  let prev=null, samples=0, still=0;
+  let prev=null;
+  const n=indices.length;
+  const stats=indices.map(()=>({samples:0,still:0}));
+  const meters=$$("#cam-meters .meter");
   const total=freezeTime(G.level); let left=total;
 
   const iv=setInterval(()=>{
     left=Math.max(0,left-0.12);
     $("#cam-timer").textContent=Math.ceil(left);
     try{
-      ctx.drawImage(video,0,0,64,48);
-      const d=ctx.getImageData(0,0,64,48).data;
+      // vẽ lật gương để ô bên trái màn hình khớp dải bên trái của ảnh phân tích
+      ctx.save(); ctx.translate(W,0); ctx.scale(-1,1); ctx.drawImage(video,0,0,W,H); ctx.restore();
+      const d=ctx.getImageData(0,0,W,H).data;
       if(prev){
-        let diff=0;
-        for(let i=0;i<d.length;i+=8){ diff+=Math.abs(d[i]-prev[i])+Math.abs(d[i+1]-prev[i+1]); }
-        const avg=diff/(d.length/8);
-        const isStill=avg<14; samples++; if(isStill) still++;
-        const pct=Math.round(still/samples*100);
-        $("#cam-still").textContent=pct+"%";
-        const m=$("#cam-meter").firstElementChild;
-        m.style.width=pct+"%"; m.style.background=pct>60?"var(--good)":"var(--bad)";
-        if(!isStill) $("#cam-hint").textContent="Ôi, nhúc nhích rồi kìa! 🫨";
+        let anyMove=false;
+        for(let z=0;z<n;z++){
+          const x0=Math.floor(z*W/n), x1=Math.floor((z+1)*W/n);
+          let diff=0,cnt=0;
+          for(let y=0;y<H;y+=2){
+            for(let x=x0;x<x1;x+=2){
+              const i=(y*W+x)*4;
+              diff+=Math.abs(d[i]-prev[i])+Math.abs(d[i+1]-prev[i+1]); cnt++;
+            }
+          }
+          const isStill=diff/cnt<14;
+          stats[z].samples++; if(isStill) stats[z].still++; else anyMove=true;
+          const pct=Math.round(stats[z].still/stats[z].samples*100);
+          const m=meters[z];
+          m.querySelector("[data-pct]").textContent=pct+"%";
+          const bar=m.querySelector(".timebar > div");
+          bar.style.width=pct+"%"; bar.style.background=pct>60?"var(--good)":"var(--bad)";
+        }
+        if(anyMove&&!together) $("#cam-hint").textContent="Ôi, nhúc nhích rồi kìa! 🫨";
       }
       prev=new Uint8ClampedArray(d);
     }catch(e){}
     if(left<=0){
       clearInterval(iv); sEnd();
-      const pct=samples?Math.round(still/samples*100):0;
-      const p=G.players[idx];
-      p.last=Math.round(pct/100*STILL_PASS)*G.level; p.score+=p.last;
       $("#cam-banner").style.display="none";
-      $("#cam-hint").textContent=`${p.name}: đứng im ${pct}% → +${p.last} điểm!`;
+      const parts=indices.map((pi,z)=>{
+        const pct=stats[z].samples?Math.round(stats[z].still/stats[z].samples*100):0;
+        const p=G.players[pi];
+        p.last=Math.round(pct/100*STILL_PASS)*G.level; p.score+=p.last;
+        return `${p.name}: ${pct}% → +${p.last}đ`;
+      });
+      $("#cam-hint").textContent=parts.join(" · ");
       timers.push(setTimeout(()=>{
+        renderZones(null);
+        if(together){ showLevelResult(); return; }
         G.turn++;
         if(G.turn<G.players.length) startCamTurn(); else showLevelResult();
-      },1800));
+      }, together?2400:1800));
     }
   },120);
   timers.push(iv);
